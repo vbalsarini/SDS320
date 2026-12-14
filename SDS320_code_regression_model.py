@@ -13,12 +13,27 @@ import matplotlib.pyplot as plt
 import contextily as ctx
 from rasterio.plot import plotting_extent
 #%%
-folder='/Users/valentinabalsarini/Documents/SDS320'
-files={
-    ...
+from pathlib import Path
+
+project_folder = Path(__file__).resolve().parent
+data_folder = project_folder / "data"
+results_folder = project_folder / "results"
+
+results_folder.mkdir(parents=True, exist_ok=True)
+
+files = {
+    "DEM": "dem_final.tif",
+    "Ruggedness": "ruggedness_finaltif.tif",
+    "Slope": "slope_final.tif",
+    "Aspect": "aspect_final.tif",
+    "Vegetation_Change": "VegetationHeight_Change_final.tif",
+    "NDVI_Change": "NDVI_change_final.tif",
+    "NDMI_Change": "NDMI_change_final.tif",
+    "Forest Mix Rate": "Waldmischungsgrad_2023_clipped.tif"
 }
+
 paths = {
-    name: os.path.join(folder, filename)
+    name: data_folder / filename
     for name, filename in files.items()
 }
 rasters = {}
