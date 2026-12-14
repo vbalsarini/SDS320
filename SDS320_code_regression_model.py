@@ -42,7 +42,6 @@ for name, path in paths.items():
 
     with rasterio.open(path) as src:
 
-        # Read raster and convert NoData values to NaN
         raster = src.read(1, masked=True).astype(np.float32)
         rasters[name] = raster.filled(np.nan)
 
@@ -120,29 +119,24 @@ print("Height loss minimum:", np.nanmin(height_loss))
 print("Height loss maximum:", np.nanmax(height_loss))
 
 #%% DAMAGE INDEX
-# Identify pixels with valid values in all three damage indicators
 valid = (
     np.isfinite(rasters["Vegetation_Change"]) &
     np.isfinite(rasters["NDVI_Change"]) &
     np.isfinite(rasters["NDMI_Change"])
 )
 
-# Reverse the direction: more negative change = higher damage
 height_loss = -rasters["Vegetation_Change"][valid]
 ndvi_loss = -rasters["NDVI_Change"][valid]
 ndmi_loss = -rasters["NDMI_Change"][valid]
 
-# Convert each indicator into percentile ranks
 height_rank = pd.Series(height_loss).rank(pct=True)
 ndvi_rank = pd.Series(ndvi_loss).rank(pct=True)
 ndmi_rank = pd.Series(ndmi_loss).rank(pct=True)
 
-# Calculate the composite damage index
 damage_index = (
     height_rank + ndvi_rank + ndmi_rank
 ) / 3
 
-# Create a raster-shaped array for visualisation
 damage_raster = np.full(
     rasters["DEM"].shape, np.nan, dtype=np.float32
 )
@@ -155,8 +149,6 @@ print("Maximum:", np.nanmax(damage_raster))
 print("Mean:", np.nanmean(damage_raster))
 
 #%% DAMAGE INDEX WITH SATELLITE BASEMAP
-
-# Identify pixels with valid data in all indicators and predictors
 valid = (
     np.isfinite(rasters["Vegetation_Change"]) &
     np.isfinite(rasters["NDVI_Change"]) &
@@ -177,17 +169,16 @@ height_loss = -rasters["Vegetation_Change"][valid]
 ndvi_loss = -rasters["NDVI_Change"][valid]
 ndmi_loss = -rasters["NDMI_Change"][valid]
 
-# Calculate percentile ranks
+# Calculating percentile ranks
 height_rank = pd.Series(height_loss).rank(pct=True)
 ndvi_rank = pd.Series(ndvi_loss).rank(pct=True)
 ndmi_rank = pd.Series(ndmi_loss).rank(pct=True)
 
-# Calculate composite damage index
+# Calculating composite damage index
 damage_index = (
     height_rank + ndvi_rank + ndmi_rank
 ) / 3
 
-# Store the index as a raster
 damage_raster = np.full(
     rasters["DEM"].shape, np.nan, dtype=np.float32
 )
@@ -199,19 +190,17 @@ print("Maximum:", np.nanmax(damage_raster))
 print("Mean:", np.nanmean(damage_raster))
 print("Median:", np.nanmedian(damage_raster))
 
-# Get geographical extent and CRS from DEM
 with rasterio.open(paths["DEM"]) as src:
     extent = plotting_extent(src)
     crs = src.crs
 
-# Create map
 fig, ax = plt.subplots(figsize=(10, 8))
 
-# Set NoData pixels to transparent
+# Sets NoData pixels to transparent
 cmap = plt.get_cmap("YlOrRd").copy()
 cmap.set_bad(alpha=0)
 
-# Plot composite damage index
+# Plots composite damage index
 im = ax.imshow(
     damage_raster,
     extent=extent,
@@ -222,7 +211,7 @@ im = ax.imshow(
     zorder=2
 )
 
-# Add satellite basemap
+# Adding satellite basemap
 ctx.add_basemap(
     ax,
     crs=crs.to_string(),
@@ -230,7 +219,6 @@ ctx.add_basemap(
     zorder=1
 )
 
-# Add colour bar
 fig.colorbar(
     im,
     ax=ax,
@@ -243,14 +231,13 @@ ax.set_axis_off()
 
 plt.tight_layout()
 plt.savefig(
-    os.path.join(folder, "Damage_Index_Satellite.png"),
+    results_folder / "Damage_Index_Satellite.png",
     dpi=300,
     bbox_inches="tight"
 )
 plt.show()
 
 #%% PIXEL LEVEL DATA FRAME
-# Extract predictor values for valid pixels
 df = pd.DataFrame({
     "Damage_Index": damage_index.to_numpy(),
     "DEM": rasters["DEM"][valid],
@@ -260,23 +247,20 @@ df = pd.DataFrame({
     "Forest Mix Rate": rasters["Forest Mix Rate"][valid]
 })
 
-# Transform aspect into circular components
 df["Aspect_sin"] = np.sin(np.radians(df["Aspect"]))
 df["Aspect_cos"] = np.cos(np.radians(df["Aspect"]))
 
-# Remove original aspect column
 df = df.drop(columns=["Aspect"])
 
 print(df.head())
 print(df.shape)
 print(df.describe())
 df.to_csv(
-    os.path.join(folder, "Burglind_damage_dataset.csv"),
+    results_folder / "Burglind_damage_dataset.csv",
     index=False
 )
 
 #%% 
-# Get row and column positions of valid pixels
 rows, cols = np.where(valid)
 
 df = pd.DataFrame({
@@ -290,12 +274,11 @@ df = pd.DataFrame({
     "col": cols
 })
 
-# Transform aspect
 df["Aspect_sin"] = np.sin(np.radians(df["Aspect"]))
 df["Aspect_cos"] = np.cos(np.radians(df["Aspect"]))
 df = df.drop(columns=["Aspect"])
 
-# Assign spatial blocks (50 pixels = 500 m at 10 m resolution)
+# Assigning spatial blocks (50 pixels = 500 m at 10 m resolution)
 block_size = 50
 
 df["spatial_block"] = (
@@ -308,7 +291,6 @@ print("Number of spatial blocks:", df["spatial_block"].nunique())
 #%% To ensure pixels from same spatial block are not in both training AND test datasets --> assigns 80% of blocks to training and 20% test
 from sklearn.model_selection import GroupShuffleSplit
 
-# Define predictors and target
 features = [
     "DEM",
     "Slope",
@@ -341,15 +323,13 @@ y_test = y.iloc[test_idx]
 print("Training observations:", len(X_train))
 print("Testing observations:", len(X_test))
 
-#%% Fit models (with 300 trees and min. leaf size 5 as initial setting)
+#%% Fitting models (with 300 trees and min. leaf size 5 as initial setting)
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 
-# Linear Regression
 linear_model = LinearRegression()
 linear_model.fit(X_train, y_train)
 
-# Random Forest Regression
 rf_model = RandomForestRegressor(
     n_estimators=300,
     min_samples_leaf=5,
@@ -366,11 +346,9 @@ from sklearn.metrics import (
     mean_absolute_error
 )
 
-# Predictions
 linear_pred = linear_model.predict(X_test)
 rf_pred = rf_model.predict(X_test)
 
-# Evaluation function
 def evaluate_model(y_true, predictions):
     return {
         "R2": r2_score(y_true, predictions),
@@ -378,7 +356,7 @@ def evaluate_model(y_true, predictions):
         "MAE": mean_absolute_error(y_true, predictions)
     }
 
-# Compare results
+# Result comparison
 results = pd.DataFrame({
     "Linear Regression": evaluate_model(y_test, linear_pred),
     "Random Forest": evaluate_model(y_test, rf_pred)
@@ -387,13 +365,12 @@ results = pd.DataFrame({
 print(results)
 
 #%% Random Forest Feature Importance
-# Calculate Random Forest feature importance
 importance = pd.Series(
     rf_model.feature_importances_,
     index=features
 )
 
-# Combine sine and cosine importance into one Aspect variable
+# Combining sine and cosine importance into one Aspect variable
 importance_combined = pd.Series({
     "DEM": importance["DEM"],
     "Slope": importance["Slope"],
@@ -402,11 +379,10 @@ importance_combined = pd.Series({
     "Forest Mix Rate": importance["Forest Mix Rate"]
 }).sort_values(ascending=False)
 
-# Print combined importance values
 print("Random Forest Feature Importance:")
 print(importance_combined)
 
-# Plot feature importance
+# Feature importance
 importance_combined.plot(
     kind="bar",
     figsize=(8, 5),
