@@ -15,14 +15,7 @@ from rasterio.plot import plotting_extent
 #%%
 folder='/Users/valentinabalsarini/Documents/SDS320'
 files={
-    "DEM": "dem_final.tif",
-    "Ruggedness": "ruggedness_finaltif.tif",
-    "Slope": "slope_final.tif",
-    "Aspect": "aspect_final.tif",
-    "Vegetation_Change": "VegetationHeight_Change_final.tif",
-    "NDVI_Change": "NDVI_change_final.tif",
-    "NDMI_Change": "NDMI_change_final.tif",
-    "Forest Mix Rate": "Waldmischungsgrad_2023_clipped.tif"
+    ...
 }
 paths = {
     name: os.path.join(folder, filename)
