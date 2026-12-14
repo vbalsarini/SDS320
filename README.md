@@ -1,5 +1,5 @@
-# SDS320
-Explaining Spatial Variation in Forest Damage Following Storm Burglind (2018)
+# Explaining Spatial Variation in Forest Damage Following Storm Burglind (2018)
+
 Project Overview
 This project was conducted as part of the SDS320 course. It investigates the relationship between topographic characteristics, forest composition and forest damage following winter storm Burglind on 3 January 2018.
 
